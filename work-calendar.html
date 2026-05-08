@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>工作时长日历</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+    background: #faf8f5;
+    color: #2c2416;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 12px 40px;
+  }
+
+  .app { width: 100%; max-width: 500px; }
+
+  /* ── Header ── */
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .nav-btn {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    width: 36px; height: 36px;
+    font-size: 18px;
+    cursor: pointer;
+    color: #888;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s;
+  }
+  .nav-btn:hover { background: #f0ede8; }
+  .nav-title { text-align: center; }
+  .nav-year { font-size: 11px; letter-spacing: .12em; color: #aaa; margin-bottom: 2px; }
+  .nav-month { font-size: 22px; font-weight: 700; color: #2c2416; }
+
+  /* ── Stats ── */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .stat {
+    background: #f0ede8;
+    border-radius: 10px;
+    padding: 10px 4px;
+    text-align: center;
+  }
+  .stat-label { font-size: 10px; color: #aaa; margin-bottom: 4px; letter-spacing: .04em; }
+  .stat-value { font-size: 17px; font-weight: 500; color: #2c2416; }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-bottom: 16px;
+  }
+  .tool-btn {
+    background: none;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 12px;
+    color: #888;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex; align-items: center; gap: 5px;
+    transition: background .15s;
+  }
+  .tool-btn:hover { background: #f0ede8; }
+
+  /* ── Calendar ── */
+  .weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+    margin-bottom: 3px;
+  }
+  .weekday {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 500;
+    padding-bottom: 3px;
+    color: #aaa;
+  }
+  .weekday.sun { color: #c05010; }
+  .weekday.sat { color: #185fa5; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+  }
+  .cell {
+    border-radius: 10px;
+    border: 0.5px solid #e8e4df;
+    background: #fff;
+    min-height: 58px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 5px 2px 4px;
+    cursor: pointer;
+    transition: transform .1s, box-shadow .1s;
+    position: relative;
+  }
+  .cell:hover { transform: scale(1.04); box-shadow: 0 2px 8px rgba(0,0,0,.09); }
+  .cell:active { transform: scale(.97); }
+  .cell.today { border: 2px solid #c05010; }
+  .cell.empty { border: none; background: transparent; cursor: default; pointer-events: none; }
+
+  .day-num {
+    font-size: 12px;
+    font-weight: 400;
+    color: #aaa;
+    margin-bottom: 4px;
+  }
+  .day-num.today  { color: #c05010; font-weight: 600; }
+  .day-num.sun-col { color: #c05010; }
+  .day-num.sat-col { color: #185fa5; }
+
+  .dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    margin-bottom: 3px;
+  }
+  .hours-label { font-size: 11px; font-weight: 500; }
+
+  .day-input {
+    width: 85%;
+    font-size: 12px;
+    text-align: center;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #2c2416;
+    font-family: inherit;
+    border-bottom: 1.5px solid #c05010;
+    padding: 0 0 1px;
+  }
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input[type=number] { -moz-appearance: textfield; }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    justify-content: flex-end;
+    margin-top: 14px;
+  }
+  .legend-box {
+    width: 11px; height: 11px;
+    border-radius: 3px;
+    border: 0.5px solid #e8e4df;
+  }
+  .legend-label { font-size: 10px; color: #bbb; }
+
+  .hint {
+    margin-top: 10px;
+    text-align: center;
+    font-size: 11px;
+    color: #bbb;
+    letter-spacing: .04em;
+  }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed;
+    top: 16px; left: 50%;
+    transform: translateX(-50%);
+    background: #fff;
+    border: 1px solid #e0ddd8;
+    border-radius: 10px;
+    padding: 8px 20px;
+    font-size: 13px;
+    color: #2c2416;
+    box-shadow: 0 4px 16px rgba(0,0,0,.10);
+    z-index: 999;
+    display: none;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="nav">
+    <button class="nav-btn" id="prevBtn">‹</button>
+    <div class="nav-title">
+      <div class="nav-year" id="yearLabel"></div>
+      <div class="nav-month" id="monthLabel"></div>
+    </div>
+    <button class="nav-btn" id="nextBtn">›</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-label">累计时长</div><div class="stat-value" id="statTotal">0 h</div></div>
+    <div class="stat"><div class="stat-label">工作天数</div><div class="stat-value" id="statDays">0 天</div></div>
+    <div class="stat"><div class="stat-label">日均时长</div><div class="stat-value" id="statAvg">—</div></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="tool-btn" id="exportBtn">↓ 导出备份</button>
+    <button class="tool-btn" id="importBtn">↑ 导入恢复</button>
+    <input type="file" id="fileInput" accept=".json" style="display:none">
+  </div>
+
+  <div class="weekdays" id="weekdays"></div>
+  <div class="grid" id="grid"></div>
+
+  <div class="legend">
+    <span class="legend-label">少</span>
+    <div class="legend-box" style="background:#f0ede8"></div>
+    <div class="legend-box" style="background:#fff4e0"></div>
+    <div class="legend-box" style="background:#ffe5b8"></div>
+    <div class="legend-box" style="background:#ffd09a"></div>
+    <div class="legend-box" style="background:#ffb870"></div>
+    <div class="legend-box" style="background:#f59050"></div>
+    <div class="legend-box" style="background:#e06030"></div>
+    <span class="legend-label">多</span>
+  </div>
+
+  <div class="hint">点击日期输入时长 · 回车保存 · 导出备份到本地</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const WEEK = ["日","一","二","三","四","五","六"];
+const MONTHS = ["一月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"];
+const today = new Date();
+let curY = today.getFullYear();
+let curM = today.getMonth();
+let editingDay = null;
+
+function sKey(y, m) { return `wh-${y}-${String(m).padStart(2,"0")}`; }
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(sKey(curY, curM)) || "{}"); }
+  catch { return {}; }
+}
+function save(data) {
+  localStorage.setItem(sKey(curY, curM), JSON.stringify(data));
+}
+
+function heatColor(h) {
+  if (!h || h <= 0) return null;
+  if (h <= 2)  return { bg:"#fff4e0", text:"#b07010", dot:"#e8a020" };
+  if (h <= 4)  return { bg:"#ffe5b8", text:"#a06010", dot:"#d08015" };
+  if (h <= 6)  return { bg:"#ffd09a", text:"#904010", dot:"#c06010" };
+  if (h <= 8)  return { bg:"#ffb870", text:"#803010", dot:"#a04010" };
+  if (h <= 10) return { bg:"#f59050", text:"#702010", dot:"#803010" };
+  return             { bg:"#e06030", text:"#fff",    dot:"#602000" };
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  setTimeout(() => t.style.display = "none", 2200);
+}
+
+function render() {
+  const data = load();
+  document.getElementById("yearLabel").textContent = curY + " 年";
+  document.getElementById("monthLabel").textContent = MONTHS[curM];
+
+  // Stats
+  const vals = Object.values(data).filter(v => v > 0);
+  const total = vals.reduce((a,b)=>a+b, 0);
+  const days  = vals.length;
+  document.getElementById("statTotal").textContent = `${Math.round(total*10)/10} h`;
+  document.getElementById("statDays").textContent  = `${days} 天`;
+  document.getElementById("statAvg").textContent   = days > 0 ? `${Math.round(total/days*10)/10} h` : "—";
+
+  // Weekday headers
+  const wd = document.getElementById("weekdays");
+  wd.innerHTML = "";
+  WEEK.forEach((d,i) => {
+    const el = document.createElement("div");
+    el.className = "weekday" + (i===0?" sun":i===6?" sat":"");
+    el.textContent = d;
+    wd.appendChild(el);
+  });
+
+  // Grid
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  const daysInMonth = new Date(curY, curM+1, 0).getDate();
+  const firstDay    = new Date(curY, curM, 1).getDay();
+
+  for (let i = 0; i < firstDay; i++) {
+    const blank = document.createElement("div");
+    blank.className = "cell empty";
+    grid.appendChild(blank);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const cell = document.createElement("div");
+    const isToday = d===today.getDate() && curM===today.getMonth() && curY===today.getFullYear();
+    const hours = data[d];
+    const heat  = heatColor(hours);
+    const col   = (firstDay + d - 1) % 7;
+
+    cell.className = "cell" + (isToday ? " today" : "");
+    if (heat) cell.style.background = heat.bg;
+
+    // Day number
+    const num = document.createElement("div");
+    let numClass = "day-num";
+    if (isToday) numClass += " today";
+    else if (col===0) numClass += " sun-col";
+    else if (col===6) numClass += " sat-col";
+    num.className = numClass;
+    num.textContent = d;
+    cell.appendChild(num);
+
+    if (editingDay === d) {
+      const inp = document.createElement("input");
+      inp.type = "number"; inp.min="0"; inp.max="24"; inp.step="0.5";
+      inp.className = "day-input";
+      inp.value = hours || "";
+      inp.placeholder = "h";
+      cell.appendChild(inp);
+      setTimeout(() => { inp.focus(); inp.select(); }, 10);
+
+      function commit() {
+        const v = parseFloat(inp.value);
+        const nd = load();
+        if (!isNaN(v) && v > 0 && v <= 24) nd[d] = Math.round(v*10)/10;
+        else delete nd[d];
+        save(nd);
+        editingDay = null;
+        render();
+      }
+      inp.addEventListener("keydown", e => {
+        if (e.key === "Enter")  { e.preventDefault(); commit(); }
+        if (e.key === "Escape") { editingDay = null; render(); }
+      });
+      inp.addEventListener("blur", commit);
+    } else if (hours > 0) {
+      const dot = document.createElement("div");
+      dot.className = "dot";
+      dot.style.background = heat.dot;
+      cell.appendChild(dot);
+      const lbl = document.createElement("div");
+      lbl.className = "hours-label";
+      lbl.style.color = heat.text;
+      lbl.textContent = hours + "h";
+      cell.appendChild(lbl);
+    }
+
+    cell.addEventListener("click", () => {
+      if (editingDay === d) return;
+      editingDay = d;
+      render();
+    });
+
+    grid.appendChild(cell);
+  }
+}
+
+// Month navigation
+document.getElementById("prevBtn").addEventListener("click", () => {
+  editingDay = null;
+  curM--;
+  if (curM < 0) { curM = 11; curY--; }
+  render();
+});
+document.getElementById("nextBtn").addEventListener("click", () => {
+  editingDay = null;
+  curM++;
+  if (curM > 11) { curM = 0; curY++; }
+  render();
+});
+
+// Export
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const all = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k.startsWith("wh-")) {
+      try { all[k] = JSON.parse(localStorage.getItem(k)); } catch {}
+    }
+  }
+  const blob = new Blob([JSON.stringify(all, null, 2)], { type:"application/json" });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement("a");
+  a.href = url;
+  a.download = `work-hours-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("✓ 备份已下载到本地");
+});
+
+// Import
+document.getElementById("importBtn").addEventListener("click", () => {
+  document.getElementById("fileInput").click();
+});
+document.getElementById("fileInput").addEventListener("change", function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const all = JSON.parse(ev.target.result);
+      let count = 0;
+      for (const [k, v] of Object.entries(all)) {
+        if (k.startsWith("wh-")) {
+          localStorage.setItem(k, JSON.stringify(v));
+          count++;
+        }
+      }
+      editingDay = null;
+      render();
+      showToast(`✓ 已导入 ${count} 个月的数据`);
+    } catch {
+      showToast("导入失败：文件格式不正确");
+    }
+  };
+  reader.readAsText(file);
+  this.value = "";
+});
+
+render();
+</script>
+</body>
+</html>
